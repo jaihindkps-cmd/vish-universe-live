@@ -1,0 +1,31 @@
+name: Daily live.json
+# हर रात 12:05 बजे (IST) live.json नए दिन के लिए बनता है। हाथ से भी चला सकते हैं (Run workflow)।
+on:
+  schedule:
+    - cron: "35 18 * * *"   # 18:35 UTC = 00:05 IST
+  workflow_dispatch:
+  push:
+    paths: ["scripts/**"]
+permissions:
+  contents: write
+concurrency: { group: live, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Test generator
+        run: python3 scripts/test_make_live.py
+      - name: Build live.json
+        run: python3 scripts/make_live.py
+      - name: Commit if changed (main only)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git diff --quiet live.json && { echo "कोई बदलाव नहीं"; exit 0; }
+          git config user.name "vish-live-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live.json
+          git commit -m "live.json: $(date -u -d '+5 hours 30 minutes' +%F)"
+          git push
